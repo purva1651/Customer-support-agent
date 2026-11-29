@@ -48,10 +48,6 @@ crm:
   url: http://localhost:9000
 observability:
   langfuse_enabled: true
-translation:
-  enabled: false
-  model: ai4bharat/indictrans2-en-indic-dist-200M
-  device: auto
 integrations:
   document_intelligence:
     enabled: true

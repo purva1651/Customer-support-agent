@@ -89,12 +89,6 @@ class ObservabilityConfig(StrictConfig):
     langfuse_enabled: bool = True
 
 
-class TranslationConfig(StrictConfig):
-    enabled: bool = False
-    model: str = "ai4bharat/indictrans2-en-indic-dist-200M"
-    device: Literal["auto", "cpu", "cuda"] = "auto"
-
-
 class DocumentIntelligenceConfig(StrictConfig):
     enabled: bool = False
     url: str | None = None
@@ -138,7 +132,6 @@ class SecretsConfig(StrictConfig):
     langfuse_secret_key: str | None = None
     langfuse_host: str = "https://cloud.langfuse.com"
     document_intelligence_api_key: str | None = None
-    hf_token: str | None = None
 
 
 class PromptTemplates(StrictConfig):
@@ -180,7 +173,6 @@ class AppConfig(StrictConfig):
     mcp: MCPConfig = Field(default_factory=MCPConfig)
     crm: CRMConfig
     observability: ObservabilityConfig
-    translation: TranslationConfig = Field(default_factory=TranslationConfig)
     integrations: IntegrationsConfig = Field(default_factory=IntegrationsConfig)
     guardrails: GuardrailsConfig = Field(default_factory=GuardrailsConfig)
     admin: AdminConfig = Field(default_factory=AdminConfig)
@@ -225,7 +217,6 @@ def _overlay_environment(
         "LANGFUSE_SECRET_KEY": (secrets, "langfuse_secret_key"),
         "LANGFUSE_HOST": (secrets, "langfuse_host"),
         "DOCUMENT_INTELLIGENCE_API_KEY": (secrets, "document_intelligence_api_key"),
-        "HF_TOKEN": (secrets, "hf_token"),
     }
     for environment_key, (section, config_key) in overrides.items():
         value = environment.get(environment_key)

@@ -1,5 +1,4 @@
 import asyncio
-import logging
 from typing import Any
 
 from app.agent.approvals import ApprovalStore
@@ -10,8 +9,6 @@ from app.agent.nodes import AgentServices, _format_tool_result, _invoke_tool
 from app.config import AppConfig
 from app.observability.tracing import create_run_config, flush_traces
 from app.schemas import ApprovalResponse, ChatRequest, ChatResponse
-
-logger = logging.getLogger(__name__)
 
 
 class AgentRuntime:
@@ -57,7 +54,6 @@ class AgentRuntime:
                 "escalation_summary": result.get("escalation_summary"),
             }
         )
-        response = await self.translate_response(response, request)
         if response.escalated:
             response = response.model_copy(
                 update={
@@ -82,34 +78,7 @@ class AgentRuntime:
 
     async def notice(self, request: ChatRequest, reply: str) -> ChatResponse:
         self.validate_session(request)
-        return await self.translate_response(
-            ChatResponse(reply=reply, intent="question"), request
-        )
-
-    async def translate_response(
-        self, response: ChatResponse, request: ChatRequest
-    ) -> ChatResponse:
-        if self._services.config.translation.enabled and request.language != "English":
-            try:
-                from app.translation.indictrans2 import translate_chat_response
-
-                response = await asyncio.to_thread(
-                    translate_chat_response,
-                    response,
-                    request.language,
-                    self._services.config.translation,
-                    self._services.config.secrets.hf_token,
-                )
-            except Exception:
-                logger.exception("IndicTrans2 response translation failed")
-                response = response.model_copy(
-                    update={
-                        "reply": (
-                            "Translation is temporarily unavailable. " + response.reply
-                        )
-                    }
-                )
-        return response
+        return ChatResponse(reply=reply, intent="question")
 
     async def approve(self, action_id: str, approved: bool) -> ApprovalResponse:
         action = self._approvals.consume(action_id, approved)

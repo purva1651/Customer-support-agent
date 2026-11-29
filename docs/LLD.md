@@ -57,8 +57,7 @@ started services and build their own service containers.
 2. `AgentRuntime.chat` binds the session to its first customer in `SessionOwnerStore`. Reuse by a
    different customer is rejected.
 3. The compiled LangGraph runs guardrails, router, one work node, and response/handoff handling.
-4. The runtime constructs `ChatResponse`, applies configured translation if enabled, and adds the
-   close instruction to escalated replies.
+4. The runtime constructs `ChatResponse` and adds the close instruction to escalated replies.
 5. The REST route records analytics and conversation messages. The frontend keeps its own chat
    session ID and cached messages, then polls saved human-agent replies for an accepted handoff.
 
@@ -188,12 +187,11 @@ retention, or production database migration service.
   ports.
 - `config/tools.yaml`: enablement, approval requirement, timeout, and retry count per tool.
 - `config/intents.yaml` and `config/prompts.yaml`: router intent descriptions and LLM prompts.
-- `.env`: API keys, provider URLs, admin/MCP keys, CRM/API URLs, and optional Langfuse/HF settings.
+- `.env`: API keys, provider URLs, admin/MCP keys, CRM/API URLs, and optional Langfuse settings.
   Never commit this file.
 - Customer sign-in is demo-only; admin security is an API key, not a user account system.
 - There is no real payment/refund-processing integration. Refund requests are not currently shown
   in an admin review screen.
-- Translation is disabled by default; IndicTrans2 is optional and not verified as enabled here.
 - No RAGAS report, WhatsApp/widget, voice, automatic FAQ generation, or generalized IT/HR workflow
   is implemented.
 

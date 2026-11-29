@@ -94,8 +94,8 @@ The Streamable HTTP MCP server exposes `answer_question`, `create_ticket`, `get_
 requires the MCP API key. `answer_question` invokes the same agent graph used by the REST chat.
 
 The chat model can be selected from the configured providers (xAI, Groq, Anthropic, OpenAI, or
-Ollama). Langfuse tracing is optional. IndicTrans2 translation is optional, disabled by default,
-and has not been validated as an enabled feature in the current environment.
+Ollama). The selected reply language is included in the chat prompt; response quality depends on
+the configured model. Langfuse tracing is optional.
 
 ## 4. Quality and safety requirements
 
@@ -120,8 +120,7 @@ and has not been validated as an enabled feature in the current environment.
   refund requests or address changes.
 - These commands print test results; they do not create a separate report file. A RAGAS
   faithfulness/relevance report is not part of the project.
-- The document extraction sample invoice has been manually exercised. Hindi/Gujarati translation
-  with IndicTrans2 enabled has not been validated.
+- The document extraction sample invoice has been manually exercised.
 
 ## 6. Deferred and out-of-scope work
 
@@ -132,5 +131,4 @@ and has not been validated as an enabled feature in the current environment.
   support.
 - WhatsApp or embeddable website widget, voice input/output, and automatic FAQ generation from
   resolved tickets.
-- IndicTrans2 installation/validation in the current Windows environment.
 - RAGAS report generation, removed at the project owner's request.

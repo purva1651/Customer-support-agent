@@ -163,11 +163,7 @@ def create_nodes(services: AgentServices) -> dict[str, Callable[..., Any]]:
                 f"Policy text:\n{result.document.page_content}"
             )
             sources.append({"title": title, "url": source_reference})
-        answer_language = (
-            "English"
-            if services.config.translation.enabled
-            else state.get("language", "English")
-        )
+        answer_language = state.get("language", "English")
         messages = [
             SystemMessage(
                 content=f"{services.prompts.answer_system}\n\nRetrieved context:\n"
@@ -314,11 +310,7 @@ def create_nodes(services: AgentServices) -> dict[str, Callable[..., Any]]:
                 "steps": steps,
                 "escalation_reason": "Agent step limit reached while responding to small talk.",
             }
-        answer_language = (
-            "English"
-            if services.config.translation.enabled
-            else state.get("language", "English")
-        )
+        answer_language = state.get("language", "English")
         messages = [
             SystemMessage(content=services.prompts.small_talk_system),
             HumanMessage(
