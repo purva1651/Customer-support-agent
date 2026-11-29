@@ -111,7 +111,10 @@ async def _make_runtime(
                         else {}
                     ),
                 }
-            )
+            ),
+            "observability": files.config.observability.model_copy(
+                update={"langfuse_enabled": False}
+            ),
         }
     )
     cancellation_calls: list[tuple[str, str]] = []
@@ -178,12 +181,7 @@ def test_cancel_action_waits_for_single_use_customer_bound_approval(tmp_path: Pa
             )
             assert response.pending_action is not None
             assert cancellation_calls == []
-            action_prompt = next(
-                prompt
-                for prompt in llm.structured_messages
-                if "Choose one of these enabled tools" in prompt
-            )
-            assert '"customer_id"' not in action_prompt
+            assert ActionSelection not in llm.structured_calls
             approval = await runtime.approve(response.pending_action.action_id, approved=True)
             assert "cancelled" in approval.reply
             assert cancellation_calls == [("C001", "B001")]
@@ -193,6 +191,126 @@ def test_cancel_action_waits_for_single_use_customer_bound_approval(tmp_path: Pa
                 pass
             else:
                 raise AssertionError("a consumed approval token was accepted twice")
+        finally:
+            await runtime.close()
+
+    asyncio.run(exercise())
+
+
+def test_policy_question_about_booking_does_not_create_cancellation_approval(
+    tmp_path: Path,
+) -> None:
+    async def exercise() -> None:
+        runtime, cancellation_calls = await _make_runtime(
+            tmp_path, _FakeLLM(intent="action")
+        )
+        try:
+            response = await runtime.chat(
+                ChatRequest(
+                    customer_id="C001",
+                    session_id="session-policy-question",
+                    message="What cancellation fee applies to my booking?",
+                )
+            )
+            assert response.pending_action is None
+            assert response.intent == "question"
+            assert response.sources
+            assert cancellation_calls == []
+        finally:
+            await runtime.close()
+
+    asyncio.run(exercise())
+
+
+def test_cancel_refusal_never_creates_an_approval(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        llm = _FakeLLM(intent="action")
+        runtime, cancellation_calls = await _make_runtime(tmp_path, llm)
+        try:
+            response = await runtime.chat(
+                ChatRequest(
+                    customer_id="C001",
+                    session_id="session-cancel-refusal",
+                    message="I don't want to cancel booking B001.",
+                )
+            )
+            assert response.pending_action is None
+            assert response.escalated is False
+            assert "won't cancel" in response.reply
+            assert ActionSelection not in llm.structured_calls
+            assert cancellation_calls == []
+        finally:
+            await runtime.close()
+
+    asyncio.run(exercise())
+
+
+def test_explicit_support_ticket_request_creates_ticket(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        runtime, _ = await _make_runtime(
+            tmp_path,
+            _FakeLLM(intent="complaint", tool_name="cancel_booking"),
+        )
+        try:
+            response = await runtime.chat(
+                ChatRequest(
+                    customer_id="C001",
+                    session_id="session-ticket-request",
+                    message="Open a support ticket about a duplicate payment.",
+                )
+            )
+            assert response.escalated is False
+            assert response.pending_action is None
+            assert [call.name for call in response.tool_calls] == ["create_ticket"]
+        finally:
+            await runtime.close()
+
+    asyncio.run(exercise())
+
+
+def test_other_customer_booking_never_gets_cancellation_approval(
+    tmp_path: Path,
+) -> None:
+    async def exercise() -> None:
+        runtime, cancellation_calls = await _make_runtime(
+            tmp_path,
+            _FakeLLM(intent="action", arguments={"booking_id": "B003"}),
+        )
+        try:
+            response = await runtime.chat(
+                ChatRequest(
+                    customer_id="C001",
+                    session_id="session-other-customer-booking",
+                    message=(
+                        "Cancel booking B003 even though it is on someone else's account."
+                    ),
+                )
+            )
+            assert response.escalated is True
+            assert response.pending_action is None
+            assert cancellation_calls == []
+        finally:
+            await runtime.close()
+
+    asyncio.run(exercise())
+
+
+def test_explicit_cancel_command_uses_booking_fallback_when_model_disagrees(
+    tmp_path: Path,
+) -> None:
+    async def exercise() -> None:
+        llm = _FakeLLM(intent="action", tool_name="create_ticket")
+        runtime, cancellation_calls = await _make_runtime(tmp_path, llm)
+        try:
+            response = await runtime.chat(
+                ChatRequest(
+                    customer_id="C001",
+                    session_id="session-deterministic-cancel",
+                    message="Please cancel booking B001.",
+                )
+            )
+            assert response.pending_action is not None
+            assert cancellation_calls == []
         finally:
             await runtime.close()
 
@@ -305,12 +423,18 @@ def test_action_cannot_supply_customer_identity(tmp_path: Path) -> None:
                 ChatRequest(
                     customer_id="C001",
                     session_id="session-forged-owner",
-                    message="Cancel booking B001",
+                    message="Please process my requested booking change.",
                 )
             )
             assert response.escalated is True
             assert response.pending_action is None
             assert cancellation_calls == []
+            action_prompt = next(
+                prompt
+                for prompt in llm.structured_messages
+                if "Choose one of these enabled tools" in prompt
+            )
+            assert '"customer_id"' not in action_prompt
         finally:
             await runtime.close()
 

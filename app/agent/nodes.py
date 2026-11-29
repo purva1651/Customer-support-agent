@@ -12,12 +12,17 @@ from app.agent.escalation import create_escalation_summary
 from app.agent.node_helpers import (
     _fallback_booking_selection,
     _fallback_refund_request_selection,
+    _fallback_ticket_selection,
     _format_tool_result,
-    _has_explicit_refund_request,
     _invoke_tool,
     _message_text,
 )
 from app.agent.router import ActionSelector, IntentRouter
+from app.agent.routing_rules import (
+    has_explicit_other_customer_booking_request,
+    has_explicit_refund_request,
+    is_cancel_refusal,
+)
 from app.agent.state import AgentState
 from app.config import AppConfig, IntentDescriptions, PromptTemplates, ToolSettings
 from app.guardrails.injection_rules import PromptInjectionDetector
@@ -91,7 +96,24 @@ def create_nodes(services: AgentServices) -> dict[str, Callable[..., Any]]:
             }
         if state.get("injection_detected", False):
             return {"intent": "complaint", "negative_sentiment": False, "steps": steps + 1}
-        if _has_explicit_refund_request(state["message"]):
+        if is_cancel_refusal(state["message"]):
+            return {
+                "intent": "action",
+                "negative_sentiment": False,
+                "steps": steps + 1,
+                "attempted": "The customer declined cancellation; no action was prepared.",
+            }
+        if has_explicit_other_customer_booking_request(state["message"]):
+            return {
+                "intent": "complaint",
+                "negative_sentiment": False,
+                "steps": steps + 1,
+                "escalation_reason": (
+                    "The requested cancellation refers to another customer's booking."
+                ),
+                "attempted": "Customer ownership was checked before any cancellation approval.",
+            }
+        if has_explicit_refund_request(state["message"]):
             return {
                 "intent": "action",
                 "negative_sentiment": False,
@@ -200,8 +222,18 @@ def create_nodes(services: AgentServices) -> dict[str, Callable[..., Any]]:
                 "escalation_reason": "Agent step limit reached before the requested action.",
                 "reply": "I could not safely complete that action within the support limits.",
             }
+        if is_cancel_refusal(state["message"]):
+            return {
+                "steps": steps + 1,
+                "reply": "Understood. I won't cancel the booking unless you explicitly ask me to.",
+                "attempted": "The customer declined cancellation; no action was prepared.",
+            }
         tools = services.tools_for_customer(state["customer_id"])
         selection = _fallback_refund_request_selection(state["message"], tools)
+        if selection is None:
+            selection = _fallback_booking_selection(state["message"], tools)
+        if selection is None:
+            selection = _fallback_ticket_selection(state["message"], tools)
         if selection is None:
             try:
                 selection = await asyncio.to_thread(

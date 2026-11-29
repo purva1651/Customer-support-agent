@@ -10,6 +10,11 @@ from typing import Any
 import httpx
 
 from app.agent.router import ActionSelection
+from app.agent.routing_rules import (
+    has_explicit_cancel_request,
+    has_explicit_refund_request,
+    has_explicit_ticket_request,
+)
 
 
 async def _invoke_tool(
@@ -48,12 +53,12 @@ def _fallback_booking_selection(
     if booking_match is None:
         return None
     booking_id = booking_match.group(1).upper()
-    if re.search(r"\b(cancel|cancellation|cancelling|canceling)\b", message, re.I):
+    if has_explicit_cancel_request(message):
         if "cancel_booking" in tools:
             return ActionSelection(
                 tool_name="cancel_booking", arguments={"booking_id": booking_id}
             )
-    if re.search(r"\b(check|look\s*up|lookup|status|track|find)\b", message, re.I):
+    if re.search(r"\b(check|look\s*up|lookup|status|track|find|show)\b", message, re.I):
         if "get_booking_status" in tools:
             return ActionSelection(
                 tool_name="get_booking_status", arguments={"booking_id": booking_id}
@@ -61,25 +66,23 @@ def _fallback_booking_selection(
     return None
 
 
-def _has_explicit_refund_request(message: str) -> bool:
-    if not re.search(r"\bB\d+\b", message, flags=re.IGNORECASE):
-        return False
-    if not re.search(r"\brefund\b", message, flags=re.IGNORECASE):
-        return False
-    return bool(
-        re.search(
-            r"\b(request|submit|file|raise|open|make|ask|want|need)\b|"
-            r"\bplease\s+refund\b",
-            message,
-            flags=re.IGNORECASE,
-        )
+def _fallback_ticket_selection(
+    message: str, tools: Mapping[str, Any]
+) -> ActionSelection | None:
+    if "create_ticket" not in tools or not has_explicit_ticket_request(message):
+        return None
+    subject = re.sub(r"\s+", " ", message).strip()
+    subject = subject[:120] or "Customer support request"
+    return ActionSelection(
+        tool_name="create_ticket",
+        arguments={"subject": subject, "details": message.strip()},
     )
 
 
 def _fallback_refund_request_selection(
     message: str, tools: Mapping[str, Any]
 ) -> ActionSelection | None:
-    if "request_refund" not in tools or not _has_explicit_refund_request(message):
+    if "request_refund" not in tools or not has_explicit_refund_request(message):
         return None
     booking_match = re.search(r"\b(B\d+)\b", message, flags=re.IGNORECASE)
     if booking_match is None:

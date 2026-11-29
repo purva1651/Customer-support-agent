@@ -239,7 +239,8 @@ matching provider key in `.env`, then run:
 python -m pytest --basetemp=.pytest_tmp -m eval tests/evals/test_live_evals.py -q
 ```
 
-It sends the 25 prompts in `tests/evals/cases.yaml` to the configured model. Results may vary by
+It checks the 25 scenarios in `tests/evals/cases.yaml`. Prompt injection is checked by the local
+guardrail before model routing; the other cases call the configured model. Results may vary by
 model and provider, and the run may use paid API credits. The current cases do not yet evaluate
 refund requests or address changes.
 

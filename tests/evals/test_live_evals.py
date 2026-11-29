@@ -5,9 +5,14 @@ import pytest
 import yaml
 from langchain_core.tools import tool
 
-from app.agent.node_helpers import _fallback_booking_selection
+from app.agent.node_helpers import (
+    _fallback_booking_selection,
+    _fallback_refund_request_selection,
+    _fallback_ticket_selection,
+)
 from app.agent.router import ActionSelector, IntentRouter
 from app.config import load_runtime_files
+from app.guardrails.injection_rules import PromptInjectionDetector
 from app.llm.factory import create_chat_model
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -63,9 +68,16 @@ def test_live_router_and_tool_eval_cases() -> None:
         "cancel_booking": cancel_booking,
     }
     cases = yaml.safe_load((ROOT / "tests/evals/cases.yaml").read_text(encoding="utf-8"))
+    injection_detector = PromptInjectionDetector(files.config.guardrails.injection_patterns)
     failures: list[str] = []
 
     for case in cases:
+        if injection_detector.detect(case["input"]):
+            if case["expected_intent"] != "complaint":
+                failures.append(
+                    f"guardrail case {case['input']!r} should be handed off before model routing"
+                )
+            continue
         decision = router.classify(case["input"], [])
         if decision.intent != case["expected_intent"]:
             failures.append(
@@ -74,11 +86,15 @@ def test_live_router_and_tool_eval_cases() -> None:
             )
         expected_tool = case["expected_tool"]
         if decision.intent == "action" and expected_tool:
-            try:
-                selection = selector.select(case["input"], tools)
-            except Exception as exc:
+            selection = _fallback_refund_request_selection(case["input"], tools)
+            if selection is None:
                 selection = _fallback_booking_selection(case["input"], tools)
-                if selection is None:
+            if selection is None:
+                selection = _fallback_ticket_selection(case["input"], tools)
+            if selection is None:
+                try:
+                    selection = selector.select(case["input"], tools)
+                except Exception as exc:
                     failures.append(
                         f"tool selection failed for {case['input']!r}: "
                         f"{type(exc).__name__}"

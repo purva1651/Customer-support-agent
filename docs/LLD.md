@@ -65,8 +65,10 @@ started services and build their own service containers.
 
 - **Guardrails:** normalize/validate the customer message and check configured injection patterns.
 - **Router:** uses structured LLM output to choose `question`, `action`, `complaint`, or
-  `small_talk`, and to assess negative sentiment. A clear refund request naming a `B<n>` booking is
-  routed directly to the safe request-recording action.
+  `small_talk`, and to assess negative sentiment. Small deterministic rules preserve clear policy
+  questions, booking commands, explicit ticket requests, and human handoff requests when the model
+  assigns the wrong intent. A cancellation request that explicitly names another customer's booking
+  is handed off before an approval can be created.
 - **Question:** run `HybridSearch`. If the best reranker score is below `retrieval.min_score`,
   escalate. Otherwise pass selected source titles, URLs, and policy text to the answer model and
   return citations.
@@ -200,7 +202,8 @@ retention, or production database migration service.
 - CI-safe tests are run by `make test` and exclude tests marked `eval`.
 - `make eval-retrieval` runs `tests/evals/test_hybrid_retrieval.py`: 30 questions against hybrid
   retrieval plus reranking.
-- `make eval` runs `tests/evals/test_live_evals.py`: 25 live model router/action-selection cases.
-  Current live cases do not cover refund requests or address changes and may use paid API credits.
+- `make eval` runs `tests/evals/test_live_evals.py`: 25 router/action scenarios. Prompt injection is
+  checked by the local guardrail before model routing; the other cases call the configured model.
+  Current cases do not cover refund requests or address changes and may use paid API credits.
 - Evaluation commands report through pytest output only. There is no generated report artifact or
   RAGAS faithfulness/relevance evaluation.

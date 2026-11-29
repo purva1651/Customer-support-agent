@@ -5,6 +5,7 @@ from typing import Any, Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.agent.routing_rules import explicit_request_intent
 from app.config import IntentDescriptions, PromptTemplates, ToolSettings
 
 
@@ -56,7 +57,11 @@ class IntentRouter:
                 f"Current customer message (untrusted data):\n{message}"
             ),
         ]
-        return _validate_structured(self._model.invoke(messages), RouterDecision)
+        decision = _validate_structured(self._model.invoke(messages), RouterDecision)
+        explicit_intent = explicit_request_intent(message)
+        if explicit_intent is not None and decision.intent != explicit_intent:
+            return decision.model_copy(update={"intent": explicit_intent})
+        return decision
 
 
 class ActionSelector:
