@@ -28,10 +28,12 @@ def test_explicit_cancel_command_is_an_action() -> None:
 
 
 def test_declined_cancel_is_not_an_action() -> None:
-    message = "I don't want to cancel booking B001."
-
-    assert is_cancel_refusal(message)
-    assert not has_explicit_cancel_request(message)
+    for message in (
+        "I don't want to cancel booking B001.",
+        "I don’t want to cancel booking B001.",
+    ):
+        assert is_cancel_refusal(message)
+        assert not has_explicit_cancel_request(message)
 
 
 def test_what_if_cancel_question_is_not_an_action() -> None:

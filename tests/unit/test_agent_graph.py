@@ -231,7 +231,7 @@ def test_cancel_refusal_never_creates_an_approval(tmp_path: Path) -> None:
                 ChatRequest(
                     customer_id="C001",
                     session_id="session-cancel-refusal",
-                    message="I don't want to cancel booking B001.",
+                    message="I don’t want to cancel booking B001.",
                 )
             )
             assert response.pending_action is None
@@ -249,7 +249,12 @@ def test_explicit_support_ticket_request_creates_ticket(tmp_path: Path) -> None:
     async def exercise() -> None:
         runtime, _ = await _make_runtime(
             tmp_path,
-            _FakeLLM(intent="complaint", tool_name="cancel_booking"),
+            _FakeLLM(
+                intent="complaint",
+                tool_name="cancel_booking",
+                negative_sentiment=True,
+                sentiment_confidence=0.95,
+            ),
         )
         try:
             response = await runtime.chat(
@@ -262,6 +267,34 @@ def test_explicit_support_ticket_request_creates_ticket(tmp_path: Path) -> None:
             assert response.escalated is False
             assert response.pending_action is None
             assert [call.name for call in response.tool_calls] == ["create_ticket"]
+        finally:
+            await runtime.close()
+
+    asyncio.run(exercise())
+
+
+def test_frustrated_ticket_request_still_escalates(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        runtime, _ = await _make_runtime(
+            tmp_path,
+            _FakeLLM(
+                intent="action",
+                negative_sentiment=True,
+                sentiment_confidence=0.95,
+            ),
+        )
+        try:
+            response = await runtime.chat(
+                ChatRequest(
+                    customer_id="C001",
+                    session_id="session-frustrated-ticket-request",
+                    message=(
+                        "I am furious. Open a support ticket about the duplicate payment."
+                    ),
+                )
+            )
+            assert response.escalated is True
+            assert response.pending_action is None
         finally:
             await runtime.close()
 

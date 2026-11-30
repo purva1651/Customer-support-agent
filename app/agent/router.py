@@ -5,7 +5,11 @@ from typing import Any, Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.agent.routing_rules import explicit_request_intent
+from app.agent.routing_rules import (
+    explicit_request_intent,
+    has_clear_frustration,
+    has_explicit_ticket_request,
+)
 from app.config import IntentDescriptions, PromptTemplates, ToolSettings
 
 
@@ -59,6 +63,16 @@ class IntentRouter:
         ]
         decision = _validate_structured(self._model.invoke(messages), RouterDecision)
         explicit_intent = explicit_request_intent(message)
+        if explicit_intent == "action" and has_explicit_ticket_request(message):
+            if has_clear_frustration(message):
+                return decision.model_copy(update={"intent": explicit_intent})
+            return decision.model_copy(
+                update={
+                    "intent": explicit_intent,
+                    "negative_sentiment": False,
+                    "sentiment_confidence": 0.0,
+                }
+            )
         if explicit_intent is not None and decision.intent != explicit_intent:
             return decision.model_copy(update={"intent": explicit_intent})
         return decision

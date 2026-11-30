@@ -46,6 +46,18 @@ def has_explicit_ticket_request(message: str) -> bool:
     )
 
 
+def has_clear_frustration(message: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(?:furious|angry|frustrated|upset|disappointed|useless|terrible|"
+            r"horrible|awful|unacceptable|ridiculous|hate)\b|"
+            r"\b(?:can't|cannot)\s+believe\b|\bthis\s+is\s+the\s+third\s+time\b",
+            message,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
 def has_explicit_other_customer_booking_request(message: str) -> bool:
     if not re.search(r"\bB\d+\b", message, flags=re.IGNORECASE):
         return False
@@ -87,8 +99,8 @@ def has_explicit_booking_lookup(message: str) -> bool:
 def _request_is_negated(message: str, verbs: str) -> bool:
     return bool(
         re.search(
-            rf"\b(?:do\s+not|don't|never|cannot|can't|will\s+not|won't|"
-            rf"should\s+not|shouldn't)\b.{{0,35}}\b(?:{verbs})\b",
+            rf"\b(?:do\s+not|don['’]t|never|cannot|can['’]t|will\s+not|won['’]t|"
+            rf"should\s+not|shouldn['’]t)\b.{{0,35}}\b(?:{verbs})\b",
             message,
             flags=re.IGNORECASE,
         )
