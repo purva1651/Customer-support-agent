@@ -7,7 +7,7 @@ test:
 	pytest --basetemp=.pytest_tmp -m "not eval" --cov=app --cov-report=term --cov-fail-under=70
 
 eval:
-	pytest --basetemp=.pytest_tmp -m eval tests/evals/test_live_evals.py
+	pytest --basetemp=.pytest_tmp -m eval tests/evals/test_live_evals.py tests/evals/test_live_rag_answers.py
 
 eval-retrieval:
 	pytest -m eval tests/evals/test_hybrid_retrieval.py

@@ -232,17 +232,18 @@ python -m pytest --basetemp=.pytest_tmp -m eval tests/evals/test_hybrid_retrieva
 This evaluation uses the local embedding, vector search, and reranker models. It does not need an
 LLM API key, but may download retrieval models the first time.
 
-For the live router and action-selection evaluation, set `LLM_PROVIDER`, `LLM_MODEL`, and the
-matching provider key in `.env`, then run:
+For the live RAG answer, router, and action-selection evaluations, set `LLM_PROVIDER`,
+`LLM_MODEL`, and the matching provider key in `.env`, then run:
 
 ```powershell
-python -m pytest --basetemp=.pytest_tmp -m eval tests/evals/test_live_evals.py -q
+python -m pytest --basetemp=.pytest_tmp -m eval tests/evals/test_live_evals.py tests/evals/test_live_rag_answers.py -q
 ```
 
-It checks the 25 scenarios in `tests/evals/cases.yaml`. Prompt injection is checked by the local
-guardrail before model routing; the other cases call the configured model. Results may vary by
-model and provider, and the run may use paid API credits. The current cases do not yet evaluate
-refund requests or address changes.
+The router and action test checks the 25 scenarios in `tests/evals/cases.yaml`. The RAG answer test
+checks that generated answers cite the expected policy source, include known supported facts, and
+do not invent a GST rate or charge. Prompt injection is checked by the local guardrail before model
+routing; the other cases call the configured model. Results may vary by model and provider, and the
+run may use paid API credits. These checks do not generate a separate RAGAS report.
 
 These commands print test results; they do not create a separate evaluation report file. A RAGAS
 faithfulness/relevance report is not included.

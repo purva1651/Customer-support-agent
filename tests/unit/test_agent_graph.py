@@ -512,6 +512,13 @@ def test_question_uses_rag_sources_and_low_score_escalates(tmp_path: Path) -> No
             assert response.sources[0].url == (
                 f"/knowledge/source/{local_source_id('knowledge_base/cancellation_policy.md')}"
             )
+            answer_prompt = llm.messages[-1]
+            assert (
+                "Answer policy questions only from the supplied knowledge context"
+                in answer_prompt
+            )
+            assert "A cancellation fee is ten percent." in answer_prompt
+            assert response.reply == "The configured cancellation fee is 10%."
         finally:
             await runtime.close()
 
